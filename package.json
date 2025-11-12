@@ -1,0 +1,26 @@
+{
+  "name": "ai-resume-backend-full",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google-cloud/documentai": "^9.5.0",
+    "@sendgrid/mail": "^8.1.6",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "fs": "^0.0.1-security",
+    "mammoth": "^1.11.0",
+    "marked": "^5.1.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^7.0.10",
+    "openai": "^4.104.0",
+    "path": "^0.12.7",
+    "pdf-parse": "^2.4.5",
+    "tesseract.js": "^6.0.1",
+    "textract": "^2.5.0",
+    "xlsx": "^0.18.5"
+  }
+}
