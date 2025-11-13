@@ -1,11 +1,11 @@
-console.log("PATH in Node:", process.env.PATH);
+import dotenv from "dotenv";
+dotenv.config();
 
 import express from "express";
 import cors from "cors";
 import multer from "multer";
 import fs from "fs";
 import path from "path";
-import dotenv from "dotenv";
 import OpenAI from "openai";
 import sgMail from "@sendgrid/mail";
 import textract from "textract";
@@ -15,17 +15,19 @@ import { dirname } from "path";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-dotenv.config();
-
 const app = express();
-app.use(cors());
+
+app.use(cors({
+  origin: ["https://gayathrej.github.io", "http://localhost:5173"],
+  methods: ["GET", "POST"],
+}));
+
 app.use(express.json());
 
-// Set SendGrid API key
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
-// Helper function to send email (optional)
 const sendEmail = async (to, subject, text) => {
+  if (!to) return;
   try {
     await sgMail.send({
       to,
@@ -39,15 +41,16 @@ const sendEmail = async (to, subject, text) => {
   }
 };
 
-// Ensure upload directory exists
+// ✅ Ensure upload directory exists
 const UPLOAD_DIR = path.join(__dirname, "uploads");
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Multer setup
+// ✅ Multer setup
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => cb(null, file.originalname),
 });
+
 const upload = multer({
   storage,
   fileFilter: (req, file, cb) => {
@@ -61,10 +64,10 @@ const upload = multer({
   },
 });
 
-// OpenAI client
+// ✅ OpenAI client
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// Function to extract text from resume
+// ✅ Extract text from resumes
 const readResume = (filePath) =>
   new Promise((resolve, reject) => {
     textract.fromFileWithPath(filePath, { preserveLineBreaks: true }, (err, text) => {
@@ -73,8 +76,12 @@ const readResume = (filePath) =>
     });
   });
 
-// Upload and analyze resumes
+// ✅ Upload & analyze resumes
 app.post("/upload", upload.array("resume", 50), async (req, res) => {
+  console.log("📥 /upload called");
+  console.log("Body:", req.body);
+  console.log("Files:", req.files?.map(f => f.originalname));
+
   try {
     const files = req.files;
     const linkedinUrl = req.body.linkedin_url || "";
@@ -101,8 +108,8 @@ app.post("/upload", upload.array("resume", 50), async (req, res) => {
         continue;
       }
 
-      console.log(`🧠 Calling OpenAI for analysis of: ${file.originalname}`);
-      console.log("Extracted content preview:", content.slice(0, 100));
+      console.log(`🧠 Calling OpenAI for: ${file.originalname}`);
+      console.log("Preview:", content.slice(0, 100));
 
       let analysis = "";
       try {
@@ -116,13 +123,12 @@ app.post("/upload", upload.array("resume", 50), async (req, res) => {
             },
           ],
         });
-        analysis = completion.choices[0].message.content;
+        analysis = completion.choices[0].message.content || "No analysis returned";
       } catch (err) {
-        console.error(`⚠️ Failed to analyze file ${file.originalname}:`, err);
+        console.error(`⚠️ OpenAI failed for ${file.originalname}:`, err);
         analysis = "Failed to analyze this resume.";
       }
 
-      // Generate pseudo score based on analysis length
       const score = Math.min(100, Math.max(0, Math.floor(analysis.length / 10)));
 
       results.push({ filename: file.originalname, analysis, score });
@@ -136,10 +142,9 @@ app.post("/upload", upload.array("resume", 50), async (req, res) => {
         );
       }
 
-      console.log(`💾 File ${file.originalname} retained in ${UPLOAD_DIR}`);
+      console.log(`💾 Saved ${file.originalname} in ${UPLOAD_DIR}`);
     }
 
-    // Send simple JSON response
     res.json(results);
   } catch (err) {
     console.error("🚨 Upload error:", err);
@@ -147,15 +152,15 @@ app.post("/upload", upload.array("resume", 50), async (req, res) => {
   }
 });
 
-/* -------------------- FRONTEND SERVING -------------------- */
+//app.use(express.static(path.join(__dirname, "../frontend/dist")));
 
-// Serve frontend build (React Vite)
-app.use(express.static(path.join(__dirname, "../frontend/dist")));
+//app.get("*", (req, res) => {
+  //res.sendFile(path.resolve(__dirname, "../frontend/dist", "index.html"));
+//});
 
-app.get("*", (req, res) => {
-  res.sendFile(path.resolve(__dirname, "../frontend/dist", "index.html"));
+app.get("/", (req, res) => {
+  res.send("✅ AI Resume Backend is running successfully on Render!");
 });
 
-/* -------------------- START SERVER -------------------- */
 const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
